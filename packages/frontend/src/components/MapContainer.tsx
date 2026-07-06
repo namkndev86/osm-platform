@@ -27,6 +27,8 @@ interface MapContainerProps {
   onAddFeature: (feature: DrawnFeature) => void;
   onClearFeatures: () => void;
   selectedLocation?: SearchResult | null;
+  showClusters: boolean;
+  isGeofenceChecking: boolean;
 }
 
 export default function MapContainer({
@@ -35,7 +37,9 @@ export default function MapContainer({
   drawnFeatures,
   onAddFeature,
   onClearFeatures,
-  selectedLocation
+  selectedLocation,
+  showClusters,
+  isGeofenceChecking
 }: MapContainerProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -147,6 +151,61 @@ export default function MapContainer({
           'circle-stroke-width': 1.5
         }
       });
+
+      // 6. DBSCAN Clusters Source & Layer
+      map.addSource('dbscan-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+
+      map.addLayer({
+        id: 'dbscan-layer',
+        type: 'circle',
+        source: 'dbscan-source',
+        paint: {
+          'circle-radius': [
+            'case',
+            ['==', ['get', 'cluster_id'], -1], 5,
+            10
+          ],
+          'circle-color': [
+            'match',
+            ['get', 'cluster_id'],
+            -1, '#94a3b8',       // Outliers (noise) are gray
+            0, '#ec4899',        // Cluster 0 is pink
+            1, '#3b82f6',        // Cluster 1 is blue
+            2, '#10b981',        // Cluster 2 is green
+            3, '#f59e0b',        // Cluster 3 is amber
+            '#a78bfa'            // Fallback purple for larger clusters
+          ],
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 1.5,
+          'circle-opacity': 0.85
+        }
+      });
+
+      // Show popup on cluster point click
+      map.on('click', 'dbscan-layer', (e) => {
+        if (!e.features || e.features.length === 0) return;
+        const feature = e.features[0];
+        const props = feature.properties as any;
+        const coord = (feature.geometry as any).coordinates;
+        
+        const clusterText = props.cluster_id !== -1 
+          ? `<strong style="color: #c084fc;">Cluster #${props.cluster_id}</strong>` 
+          : '<span style="color: #94a3b8;">Outlier (Noise)</span>';
+
+        new maplibregl.Popup()
+          .setLngLat(coord)
+          .setHTML(`
+            <div style="padding: 8px 12px; font-family: sans-serif; font-size: 12px; color: #f8fafc; background: #1e293b; border-radius: 8px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+              <strong style="color: #c084fc;">${props.name}</strong><br/>
+              <span style="font-size: 11px; color: #94a3b8;">Category: ${props.category}</span><br/>
+              <span style="font-size: 11px;">DBSCAN: ${clusterText}</span>
+            </div>
+          `)
+          .addTo(map);
+      });
     });
 
     // Hover effect for dynamic roads and POIs
@@ -214,6 +273,47 @@ export default function MapContainer({
       searchPopupRef.current = popup;
     }, [selectedLocation]);
 
+    // Fetch POI density clusters from database when showClusters is enabled
+    useEffect(() => {
+      const map = mapRef.current;
+      if (!map) return;
+
+      if (!showClusters) {
+        const source = map.getSource('dbscan-source') as maplibregl.GeoJSONSource;
+        if (source) {
+          source.setData({ type: 'FeatureCollection', features: [] });
+        }
+        return;
+      }
+
+      fetch('/api/analytics/clusters')
+        .then((res) => res.json())
+        .then((data) => {
+          const features = data.map((poi: any) => ({
+            type: 'Feature',
+            geometry: {
+              type: 'Point',
+              coordinates: [poi.lon, poi.lat]
+            },
+            properties: {
+              id: poi.id,
+              name: poi.name,
+              cluster_id: poi.cluster_id !== null ? poi.cluster_id : -1,
+              category: poi.category
+            }
+          }));
+
+          const source = map.getSource('dbscan-source') as maplibregl.GeoJSONSource;
+          if (source) {
+            source.setData({
+              type: 'FeatureCollection',
+              features
+            });
+          }
+        })
+        .catch((err) => console.error('DBSCAN cluster fetch failed:', err));
+    }, [showClusters]);
+
     // Update map source features whenever list changes
   useEffect(() => {
     const map = mapRef.current;
@@ -251,6 +351,36 @@ export default function MapContainer({
     const previewSource = map.getSource('drawing-preview') as maplibregl.GeoJSONSource;
     if (previewSource) {
       previewSource.setData({ type: 'FeatureCollection', features: [] });
+    }
+
+    if (isGeofenceChecking) {
+      map.getCanvas().style.cursor = 'help';
+      
+      const handleProbeClick = (e: maplibregl.MapMouseEvent) => {
+        const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+        
+        fetch(`/api/geofence/check?lon=${lngLat[0]}&lat=${lngLat[1]}`)
+          .then((res) => res.json())
+          .then((data) => {
+            const list = data.map((gf: any) => gf.name).join(', ');
+            new maplibregl.Popup()
+              .setLngLat(lngLat)
+              .setHTML(`
+                <div style="padding: 8px 12px; font-family: sans-serif; font-size: 12px; color: #f8fafc; background: #1e293b; border-radius: 8px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+                  <strong style="color: #ef4444;">Geofence Probe</strong><br/>
+                  ${data.length > 0 ? `Inside: <span style="color: #c084fc;">${list}</span>` : 'Outside drawn zones'}
+                </div>
+              `)
+              .addTo(map);
+          })
+          .catch((err) => console.error('Geofence check error:', err));
+      };
+
+      map.on('click', handleProbeClick);
+
+      return () => {
+        map.off('click', handleProbeClick);
+      };
     }
 
     if (mode === 'none') {
@@ -424,7 +554,7 @@ export default function MapContainer({
       map.off('mousemove', handleMouseMove);
       map.off('dblclick', handleDblClick);
     };
-  }, [mode]);
+  }, [mode, isGeofenceChecking]);
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>

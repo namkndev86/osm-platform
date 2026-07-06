@@ -10,6 +10,10 @@ interface DrawingControlsProps {
   drawnFeatures: DrawnFeature[];
   onClearFeatures: () => void;
   onSelectSearchResult: (result: { lon: number; lat: number; name: string }) => void;
+  showClusters: boolean;
+  onToggleClusters: (show: boolean) => void;
+  isGeofenceChecking: boolean;
+  onToggleGeofenceChecking: (checking: boolean) => void;
 }
 
 export default function DrawingControls({
@@ -17,7 +21,11 @@ export default function DrawingControls({
   onModeChange,
   drawnFeatures,
   onClearFeatures,
-  onSelectSearchResult
+  onSelectSearchResult,
+  showClusters,
+  onToggleClusters,
+  isGeofenceChecking,
+  onToggleGeofenceChecking
 }: DrawingControlsProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -215,6 +223,81 @@ export default function DrawingControls({
             }}>
             <Grid size={18} />
             <span>Geofence</span>
+          </button>
+        </div>
+      </div>
+
+      <hr style={{ border: 'none', borderTop: '1px solid rgba(255, 255, 255, 0.08)', margin: 0 }} />
+
+      {/* Spatial Analytics Section */}
+      <div>
+        <h3 style={{ fontSize: '12px', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '1px', margin: '0 0 10px 0' }}>
+          Spatial Analytics
+        </h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {/* DBSCAN Clusters Toggle */}
+          <button
+            onClick={() => onToggleClusters(!showClusters)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 14px',
+              background: showClusters ? 'rgba(192, 132, 252, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+              border: showClusters ? '1px solid #c084fc' : '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '10px',
+              color: '#f8fafc',
+              cursor: 'pointer',
+              fontSize: '12px',
+              transition: 'all 0.2s',
+              textAlign: 'left'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Layers size={16} style={{ color: '#c084fc' }} />
+              <span>POI Density Clusters (DBSCAN)</span>
+            </div>
+            <div style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              background: showClusters ? '#c084fc' : 'rgba(255, 255, 255, 0.2)'
+            }} />
+          </button>
+
+          {/* Geofence Check Toggle */}
+          <button
+            onClick={() => {
+              onToggleGeofenceChecking(!isGeofenceChecking);
+              if (!isGeofenceChecking) {
+                onModeChange('none'); // Disable active drawing modes when probing
+              }
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 14px',
+              background: isGeofenceChecking ? 'rgba(239, 68, 68, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+              border: isGeofenceChecking ? '1px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '10px',
+              color: '#f8fafc',
+              cursor: 'pointer',
+              fontSize: '12px',
+              transition: 'all 0.2s',
+              textAlign: 'left'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <MapPin size={16} style={{ color: '#ef4444' }} />
+              <span>Geofence Containment Probe</span>
+            </div>
+            <div style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              background: isGeofenceChecking ? '#ef4444' : 'rgba(255, 255, 255, 0.2)'
+            }} />
           </button>
         </div>
       </div>

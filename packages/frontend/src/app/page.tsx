@@ -8,6 +8,8 @@ export default function Home() {
   const [mode, setMode] = useState<DrawingMode>('none');
   const [features, setFeatures] = useState<DrawnFeature[]>([]);
   const [selectedLocation, setSelectedLocation] = useState<SearchResult | null>(null);
+  const [showClusters, setShowClusters] = useState(false);
+  const [isGeofenceChecking, setIsGeofenceChecking] = useState(false);
 
   const handleAddFeature = (newFeature: DrawnFeature) => {
     setFeatures((prev) => [newFeature, ...prev]);
@@ -27,6 +29,8 @@ export default function Home() {
         onAddFeature={handleAddFeature}
         onClearFeatures={handleClearFeatures}
         selectedLocation={selectedLocation}
+        showClusters={showClusters}
+        isGeofenceChecking={isGeofenceChecking}
       />
 
       {/* Foreground Floating Controls sidebar */}
@@ -42,6 +46,10 @@ export default function Home() {
           drawnFeatures={features}
           onClearFeatures={handleClearFeatures}
           onSelectSearchResult={setSelectedLocation}
+          showClusters={showClusters}
+          onToggleClusters={setShowClusters}
+          isGeofenceChecking={isGeofenceChecking}
+          onToggleGeofenceChecking={setIsGeofenceChecking}
         />
       </div>
     </div>
