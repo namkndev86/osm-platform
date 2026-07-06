@@ -6,6 +6,14 @@ dist/
 build/
 .next/
 
+# OSM Data Extracts
+*.osm.pbf
+*.osc
+*.osc.gz
+
+# System generated logs
+.system_generated/
+
 # IDE files
 .vscode/
 .idea/
