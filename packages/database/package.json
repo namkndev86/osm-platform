@@ -1,0 +1,26 @@
+{
+  "name": "@osm-platform/database",
+  "version": "1.0.0",
+  "description": "PostGIS database client, schema migrations, and integration utilities",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "pg": "^8.12.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.6"
+  },
+  "keywords": [
+    "postgis",
+    "postgresql",
+    "gis",
+    "database"
+  ],
+  "author": "Antigravity",
+  "license": "ISC"
+}
