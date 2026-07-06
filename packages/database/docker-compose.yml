@@ -35,3 +35,9 @@ services:
       - "5000:5000"
     volumes:
       - .:/data
+
+  redis:
+    image: redis:alpine
+    container_name: osm_redis_test
+    ports:
+      - "6379:6379"
