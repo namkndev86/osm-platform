@@ -1,5 +1,6 @@
--- Enable PostGIS Extension if not already present
+-- Enable PostGIS Extension and Trigram Extension
 CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 -- 1. Points of Interest (POIs) Table
 CREATE TABLE IF NOT EXISTS pois (

@@ -57,6 +57,15 @@ docker run --rm \
 
 echo "[ETL] Ingestion finished successfully."
 
+# Create trigram indexes on the imported tables for fuzzy search
+echo "[ETL] Building GIN trigram indexes on name columns for fuzzy search..."
+docker exec -t "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -c "
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX IF NOT EXISTS idx_osm_pois_name_trgm ON osm_pois USING gin (name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_osm_roads_name_trgm ON osm_roads USING gin (name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_osm_buildings_name_trgm ON osm_buildings USING gin (name gin_trgm_ops);
+"
+
 # 5. Run verification query checks
 echo "=========================================================="
 echo " Verifying Spatial Tables and Records Counts              "

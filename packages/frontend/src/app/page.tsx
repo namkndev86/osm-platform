@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import MapContainer, { DrawingMode, DrawnFeature } from '../components/MapContainer';
+import MapContainer, { DrawingMode, DrawnFeature, SearchResult } from '../components/MapContainer';
 import DrawingControls from '../components/DrawingControls';
 
 export default function Home() {
   const [mode, setMode] = useState<DrawingMode>('none');
   const [features, setFeatures] = useState<DrawnFeature[]>([]);
+  const [selectedLocation, setSelectedLocation] = useState<SearchResult | null>(null);
 
   const handleAddFeature = (newFeature: DrawnFeature) => {
     setFeatures((prev) => [newFeature, ...prev]);
@@ -25,6 +26,7 @@ export default function Home() {
         drawnFeatures={features}
         onAddFeature={handleAddFeature}
         onClearFeatures={handleClearFeatures}
+        selectedLocation={selectedLocation}
       />
 
       {/* Foreground Floating Controls sidebar */}
@@ -39,6 +41,7 @@ export default function Home() {
           onModeChange={setMode}
           drawnFeatures={features}
           onClearFeatures={handleClearFeatures}
+          onSelectSearchResult={setSelectedLocation}
         />
       </div>
     </div>

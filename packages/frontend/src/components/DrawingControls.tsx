@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { MapPin, Activity, Grid, Trash2, Layers } from 'lucide-react';
+import React, { useState } from 'react';
+import { MapPin, Activity, Grid, Trash2, Layers, Search } from 'lucide-react';
 import { DrawingMode, DrawnFeature } from './MapContainer';
 
 interface DrawingControlsProps {
@@ -9,14 +9,37 @@ interface DrawingControlsProps {
   onModeChange: (mode: DrawingMode) => void;
   drawnFeatures: DrawnFeature[];
   onClearFeatures: () => void;
+  onSelectSearchResult: (result: { lon: number; lat: number; name: string }) => void;
 }
 
 export default function DrawingControls({
   mode,
   onModeChange,
   drawnFeatures,
-  onClearFeatures
+  onClearFeatures,
+  onSelectSearchResult
 }: DrawingControlsProps) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+
+  const handleSearchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+    setIsSearching(true);
+    try {
+      const res = await fetch(`/api/geocode?q=${encodeURIComponent(searchQuery)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setSearchResults(data);
+      }
+    } catch (err) {
+      console.error('Search query failed:', err);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
   return (
     <div style={{
       width: '320px',
@@ -38,11 +61,89 @@ export default function DrawingControls({
           OSM GIS Platform
         </h2>
         <p style={{ fontSize: '11px', color: '#94a3b8', margin: '4px 0 0 0' }}>
-          Phase 6 - Client Vector Map Rendering
+          Phase 8 - Geocoding & Spatial Search
         </p>
       </div>
 
       <hr style={{ border: 'none', borderTop: '1px solid rgba(255, 255, 255, 0.08)', margin: 0 }} />
+
+      {/* Search Input Bar */}
+      <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '6px' }}>
+        <input
+          type="text"
+          placeholder="Search POIs or roads..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          style={{
+            flex: 1,
+            background: 'rgba(255, 255, 255, 0.05)',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            borderRadius: '8px',
+            padding: '8px 12px',
+            color: '#f8fafc',
+            fontSize: '13px',
+            outline: 'none'
+          }}
+        />
+        <button
+          type="submit"
+          disabled={isSearching}
+          style={{
+            background: '#c084fc',
+            border: 'none',
+            borderRadius: '8px',
+            width: '36px',
+            height: '36px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#0f172a',
+            cursor: 'pointer',
+            opacity: isSearching ? 0.6 : 1
+          }}
+        >
+          <Search size={16} />
+        </button>
+      </form>
+
+      {/* Autocomplete Results Dropdown */}
+      {searchResults.length > 0 && (
+        <div style={{
+          background: 'rgba(30, 41, 59, 0.95)',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          borderRadius: '12px',
+          maxHeight: '200px',
+          overflowY: 'auto',
+          marginTop: '-12px',
+          boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.5)',
+          zIndex: 20
+        }}>
+          {searchResults.map((result, idx) => (
+            <div
+              key={idx}
+              onClick={() => {
+                onSelectSearchResult({ lon: result.lon, lat: result.lat, name: result.name });
+                setSearchResults([]);
+                setSearchQuery('');
+              }}
+              style={{
+                padding: '10px 14px',
+                borderBottom: idx < searchResults.length - 1 ? '1px solid rgba(255, 255, 255, 0.05)' : 'none',
+                cursor: 'pointer',
+                fontSize: '12px',
+                transition: 'background 0.2s'
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+            >
+              <strong style={{ color: '#c084fc' }}>{result.name}</strong>
+              <div style={{ fontSize: '10px', color: '#64748b', marginTop: '2px' }}>
+                {result.type} &bull; {result.detail}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Mode Buttons Grid */}
       <div>

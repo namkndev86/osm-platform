@@ -14,12 +14,19 @@ export interface DrawnFeature {
   tags?: Record<string, any>;
 }
 
+export interface SearchResult {
+  lon: number;
+  lat: number;
+  name: string;
+}
+
 interface MapContainerProps {
   mode: DrawingMode;
   onModeChange: (mode: DrawingMode) => void;
   drawnFeatures: DrawnFeature[];
   onAddFeature: (feature: DrawnFeature) => void;
   onClearFeatures: () => void;
+  selectedLocation?: SearchResult | null;
 }
 
 export default function MapContainer({
@@ -27,12 +34,14 @@ export default function MapContainer({
   onModeChange,
   drawnFeatures,
   onAddFeature,
-  onClearFeatures
+  onClearFeatures,
+  selectedLocation
 }: MapContainerProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const currentCoordsRef = useRef<[number, number][]>([]);
   const [activeCoords, setActiveCoords] = useState<[number, number][]>([]);
+  const searchPopupRef = useRef<maplibregl.Popup | null>(null);
 
   // Initialize Map
   useEffect(() => {
@@ -176,7 +185,36 @@ export default function MapContainer({
     };
   }, []);
 
-  // Update map source features whenever list changes
+  // Center map and drop marker on geocoding result selection
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedLocation) return;
+
+    if (searchPopupRef.current) {
+      searchPopupRef.current.remove();
+    }
+
+    const coord: [number, number] = [selectedLocation.lon, selectedLocation.lat];
+
+    map.flyTo({
+      center: coord,
+      zoom: 16,
+      essential: true
+    });
+
+    const popup = new maplibregl.Popup({ closeOnClick: true })
+      .setLngLat(coord)
+      .setHTML(`
+        <div style="padding: 6px 10px; font-family: sans-serif; font-size: 13px; color: #f3f4f6; background: #1f2937; border-radius: 6px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+          <strong style="color: #c084fc;">${selectedLocation.name}</strong>
+        </div>
+      `)
+      .addTo(map);
+
+      searchPopupRef.current = popup;
+    }, [selectedLocation]);
+
+    // Update map source features whenever list changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
