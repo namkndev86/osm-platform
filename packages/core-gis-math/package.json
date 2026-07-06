@@ -1,0 +1,19 @@
+{
+  "name": "@osm-platform/core-gis-math",
+  "version": "1.0.0",
+  "description": "Core GIS mathematical calculations, coordinate conversions, and GeoJSON validation",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "keywords": [
+    "gis",
+    "geojson",
+    "wgs84",
+    "mercator"
+  ],
+  "author": "Antigravity",
+  "license": "ISC"
+}
