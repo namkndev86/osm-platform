@@ -206,6 +206,44 @@ export default function MapContainer({
           `)
           .addTo(map);
       });
+
+      // 7. Telemetry Vehicles Source & Layer
+      map.addSource('telemetry-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+
+      map.addLayer({
+        id: 'telemetry-layer',
+        type: 'circle',
+        source: 'telemetry-source',
+        paint: {
+          'circle-radius': 8,
+          'circle-color': '#ef4444',
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2,
+          'circle-opacity': 0.95
+        }
+      });
+
+      // Show vehicle detail on click
+      map.on('click', 'telemetry-layer', (e) => {
+        if (!e.features || e.features.length === 0) return;
+        const feature = e.features[0];
+        const props = feature.properties as any;
+        const coord = (feature.geometry as any).coordinates;
+        
+        new maplibregl.Popup()
+          .setLngLat(coord)
+          .setHTML(`
+            <div style="padding: 8px 12px; font-family: sans-serif; font-size: 12px; color: #f8fafc; background: #0f172a; border-radius: 8px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+              <strong style="color: #ef4444;">Vehicle: ${props.id}</strong><br/>
+              <span style="font-size: 11px; color: #94a3b8;">Road: ${props.road_name}</span><br/>
+              <span style="font-size: 11px;">Inside Geofences: <span style="color: #a78bfa;">${props.geofences}</span></span>
+            </div>
+          `)
+          .addTo(map);
+      });
     });
 
     // Hover effect for dynamic roads and POIs
@@ -313,6 +351,42 @@ export default function MapContainer({
         })
         .catch((err) => console.error('DBSCAN cluster fetch failed:', err));
     }, [showClusters]);
+
+    // Poll active vehicle positions from telemetry API every 2 seconds
+    useEffect(() => {
+      const map = mapRef.current;
+      if (!map) return;
+
+      const intervalId = setInterval(() => {
+        fetch('/api/telemetry')
+          .then((res) => res.json())
+          .then((data) => {
+            const features = data.map((vehicle: any) => ({
+              type: 'Feature',
+              geometry: {
+                type: 'Point',
+                coordinates: [vehicle.snapped_lon, vehicle.snapped_lat]
+              },
+              properties: {
+                id: vehicle.vehicle_id,
+                road_name: vehicle.road_name,
+                geofences: vehicle.geofences.join(', ') || 'None'
+              }
+            }));
+
+            const source = map.getSource('telemetry-source') as maplibregl.GeoJSONSource;
+            if (source) {
+              source.setData({
+                type: 'FeatureCollection',
+                features
+              });
+            }
+          })
+          .catch((err) => console.error('Telemetry fetch failed:', err));
+      }, 2000);
+
+      return () => clearInterval(intervalId);
+    }, []);
 
     // Update map source features whenever list changes
   useEffect(() => {
