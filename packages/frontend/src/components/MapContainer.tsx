@@ -1,0 +1,413 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+// Define Drawing Modes
+export type DrawingMode = 'none' | 'point' | 'line' | 'polygon';
+
+export interface DrawnFeature {
+  id: string;
+  type: 'Point' | 'LineString' | 'Polygon';
+  coordinates: any;
+  tags?: Record<string, any>;
+}
+
+interface MapContainerProps {
+  mode: DrawingMode;
+  onModeChange: (mode: DrawingMode) => void;
+  drawnFeatures: DrawnFeature[];
+  onAddFeature: (feature: DrawnFeature) => void;
+  onClearFeatures: () => void;
+}
+
+export default function MapContainer({
+  mode,
+  onModeChange,
+  drawnFeatures,
+  onAddFeature,
+  onClearFeatures
+}: MapContainerProps) {
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const currentCoordsRef = useRef<[number, number][]>([]);
+  const [activeCoords, setActiveCoords] = useState<[number, number][]>([]);
+
+  // Initialize Map
+  useEffect(() => {
+    if (!mapContainerRef.current) return;
+
+    // Center of Liechtenstein
+    const center: [number, number] = [9.52, 47.16];
+
+    const map = new maplibregl.Map({
+      container: mapContainerRef.current,
+      style: '/style.json',
+      center,
+      zoom: 12.5,
+      pitch: 0,
+      bearing: 0
+    });
+
+    mapRef.current = map;
+
+    // Add navigation controls
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
+
+    map.on('load', () => {
+      // Add source for custom drawn geometries
+      map.addSource('drawn-geometries', {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: []
+        }
+      });
+
+      // Add source for preview/active line during drawing
+      map.addSource('drawing-preview', {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: []
+        }
+      });
+
+      // RENDER LAYERS FOR DRAWN FEATURES:
+      // 1. Polygon Fill
+      map.addLayer({
+        id: 'drawn-polygon-fill',
+        type: 'fill',
+        source: 'drawn-geometries',
+        filter: ['==', '$type', 'Polygon'],
+        paint: {
+          'fill-color': '#10b981',
+          'fill-opacity': 0.25
+        }
+      });
+
+      // 2. Polygon and Line borders
+      map.addLayer({
+        id: 'drawn-lines',
+        type: 'line',
+        source: 'drawn-geometries',
+        filter: ['in', '$type', 'LineString', 'Polygon'],
+        paint: {
+          'line-color': '#10b981',
+          'line-width': 3,
+          'line-dasharray': [1, 0]
+        }
+      });
+
+      // 3. Points
+      map.addLayer({
+        id: 'drawn-points',
+        type: 'circle',
+        source: 'drawn-geometries',
+        filter: ['==', '$type', 'Point'],
+        paint: {
+          'circle-radius': 7,
+          'circle-color': '#10b981',
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2
+        }
+      });
+
+      // 4. Drawing Preview Line
+      map.addLayer({
+        id: 'preview-line',
+        type: 'line',
+        source: 'drawing-preview',
+        paint: {
+          'line-color': '#ef4444',
+          'line-width': 2,
+          'line-dasharray': [2, 2]
+        }
+      });
+
+      // 5. Drawing Preview Points (anchors)
+      map.addLayer({
+        id: 'preview-points',
+        type: 'circle',
+        source: 'drawing-preview',
+        paint: {
+          'circle-radius': 5,
+          'circle-color': '#ef4444',
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 1.5
+        }
+      });
+    });
+
+    // Hover effect for dynamic roads and POIs
+    const hoverPopup = new maplibregl.Popup({
+      closeButton: false,
+      closeOnClick: false,
+      className: 'custom-map-popup'
+    });
+
+    map.on('mousemove', 'pois-circle', (e) => {
+      if (!e.features || e.features.length === 0) return;
+      map.getCanvas().style.cursor = 'pointer';
+      
+      const feature = e.features[0];
+      const props = feature.properties || {};
+      const coord = (feature.geometry as any).coordinates;
+      
+      const content = `
+        <div style="padding: 6px 10px; font-family: sans-serif; font-size: 13px; color: #f3f4f6; background: #1f2937; border-radius: 6px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+          <strong style="color: #c084fc;">${props.name || 'Unnamed POI'}</strong><br/>
+          ${props.amenity ? `<span style="font-size: 11px; opacity: 0.8;">Amenity: ${props.amenity}</span>` : ''}
+          ${props.shop ? `<span style="font-size: 11px; opacity: 0.8;">Shop: ${props.shop}</span>` : ''}
+        </div>
+      `;
+
+      hoverPopup.setLngLat(coord).setHTML(content).addTo(map);
+    });
+
+    map.on('mouseleave', 'pois-circle', () => {
+      map.getCanvas().style.cursor = '';
+      hoverPopup.remove();
+    });
+
+    return () => {
+      map.remove();
+    };
+  }, []);
+
+  // Update map source features whenever list changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const source = map.getSource('drawn-geometries') as maplibregl.GeoJSONSource;
+    if (!source) return;
+
+    const features = drawnFeatures.map((f) => {
+      let geomType: 'Point' | 'LineString' | 'Polygon' = f.type;
+      return {
+        type: 'Feature',
+        geometry: {
+          type: geomType,
+          coordinates: f.coordinates
+        },
+        properties: f.tags || {}
+      };
+    });
+
+    source.setData({
+      type: 'FeatureCollection',
+      features: features as any
+    });
+  }, [drawnFeatures]);
+
+  // Handle map clicks for drawing coordinates
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    // Reset temporary states on mode change
+    currentCoordsRef.current = [];
+    setActiveCoords([]);
+    const previewSource = map.getSource('drawing-preview') as maplibregl.GeoJSONSource;
+    if (previewSource) {
+      previewSource.setData({ type: 'FeatureCollection', features: [] });
+    }
+
+    if (mode === 'none') {
+      map.getCanvas().style.cursor = '';
+      return;
+    }
+
+    map.getCanvas().style.cursor = 'crosshair';
+
+    const handleMapClick = (e: maplibregl.MapMouseEvent) => {
+      const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+
+      if (mode === 'point') {
+        // Point drawing completed on first click
+        onAddFeature({
+          id: `f_${Date.now()}`,
+          type: 'Point',
+          coordinates: lngLat,
+          tags: { name: `Custom Point POI`, created_at: new Date().toISOString() }
+        });
+        onModeChange('none');
+      } else if (mode === 'line') {
+        currentCoordsRef.current.push(lngLat);
+        setActiveCoords([...currentCoordsRef.current]);
+        updatePreview();
+      } else if (mode === 'polygon') {
+        currentCoordsRef.current.push(lngLat);
+        setActiveCoords([...currentCoordsRef.current]);
+        updatePreview();
+      }
+    };
+
+    const handleMouseMove = (e: maplibregl.MapMouseEvent) => {
+      if (currentCoordsRef.current.length === 0) return;
+      const mouseLngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+      
+      const tempCoords = [...currentCoordsRef.current, mouseLngLat];
+      const source = map.getSource('drawing-preview') as maplibregl.GeoJSONSource;
+      if (!source) return;
+
+      if (mode === 'line') {
+        source.setData({
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              geometry: {
+                type: 'LineString',
+                coordinates: tempCoords
+              },
+              properties: {}
+            }
+          ]
+        });
+      } else if (mode === 'polygon') {
+        // Create closed polygon loop for visual check
+        const polyCoords = [...tempCoords, currentCoordsRef.current[0]];
+        source.setData({
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              geometry: {
+                type: 'Polygon',
+                coordinates: [polyCoords]
+              },
+              properties: {}
+            }
+          ]
+        });
+      }
+    };
+
+    const handleDblClick = (e: maplibregl.MapMouseEvent) => {
+      // Prevent zooming on double click during drawing
+      e.preventDefault();
+      
+      if (currentCoordsRef.current.length < 2) return;
+
+      if (mode === 'line') {
+        onAddFeature({
+          id: `f_${Date.now()}`,
+          type: 'LineString',
+          coordinates: [...currentCoordsRef.current],
+          tags: { name: `Custom Line Routing`, created_at: new Date().toISOString() }
+        });
+      } else if (mode === 'polygon') {
+        if (currentCoordsRef.current.length < 3) return;
+        // Close polygon loop matching geojson format
+        const finalCoords = [...currentCoordsRef.current, currentCoordsRef.current[0]];
+        onAddFeature({
+          id: `f_${Date.now()}`,
+          type: 'Polygon',
+          coordinates: [finalCoords],
+          tags: { name: `Custom Geofence Area`, created_at: new Date().toISOString() }
+        });
+      }
+
+      onModeChange('none');
+    };
+
+    const updatePreview = () => {
+      const source = map.getSource('drawing-preview') as maplibregl.GeoJSONSource;
+      if (!source) return;
+
+      if (mode === 'line') {
+        source.setData({
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              geometry: {
+                type: 'LineString',
+                coordinates: currentCoordsRef.current
+              },
+              properties: {}
+            }
+          ]
+        });
+      } else if (mode === 'polygon' && currentCoordsRef.current.length > 0) {
+        const polyCoords = [...currentCoordsRef.current, currentCoordsRef.current[0]];
+        source.setData({
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              geometry: {
+                type: 'Polygon',
+                coordinates: [polyCoords]
+              },
+              properties: {}
+            }
+          ]
+        });
+      }
+    };
+
+    map.on('click', handleMapClick);
+    map.on('mousemove', handleMouseMove);
+    map.on('dblclick', handleDblClick);
+
+    return () => {
+      map.off('click', handleMapClick);
+      map.off('mousemove', handleMouseMove);
+      map.off('dblclick', handleDblClick);
+    };
+  }, [mode]);
+
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      {/* Map Target Canvas Container */}
+      <div ref={mapContainerRef} style={{ width: '100%', height: '100%' }} />
+
+      {/* Drawing state notification */}
+      {mode !== 'none' && (
+        <div style={{
+          position: 'absolute',
+          bottom: '24px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          padding: '10px 16px',
+          background: 'rgba(15, 23, 42, 0.85)',
+          backdropFilter: 'blur(12px)',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          borderRadius: '12px',
+          color: '#f8fafc',
+          fontSize: '13px',
+          fontFamily: 'sans-serif',
+          zIndex: 10,
+          boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.5)',
+          display: 'flex',
+          gap: '12px',
+          alignItems: 'center'
+        }}>
+          <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: '#ef4444', animation: 'pulse 1.5s infinite' }} />
+          <span>
+            {mode === 'point' && 'Click on the map to add a POI Pin'}
+            {mode === 'line' && 'Click to add points, Double Click to finish Line path'}
+            {mode === 'polygon' && 'Click to define corners, Double Click to close Geofence Area'}
+          </span>
+          <button 
+            onClick={() => onModeChange('none')}
+            style={{
+              background: '#334155',
+              border: 'none',
+              borderRadius: '4px',
+              color: '#94a3b8',
+              padding: '2px 8px',
+              cursor: 'pointer',
+              fontSize: '11px'
+            }}>
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
