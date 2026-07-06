@@ -26,3 +26,12 @@ services:
     depends_on:
       postgis:
         condition: service_healthy
+
+  osrm:
+    image: osrm/osrm-backend:latest
+    container_name: osm_osrm_test
+    command: osrm-routed --algorithm mld /data/liechtenstein-latest.osrm
+    ports:
+      - "5000:5000"
+    volumes:
+      - .:/data

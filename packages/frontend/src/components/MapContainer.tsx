@@ -235,9 +235,43 @@ export default function MapContainer({
         });
         onModeChange('none');
       } else if (mode === 'line') {
-        currentCoordsRef.current.push(lngLat);
-        setActiveCoords([...currentCoordsRef.current]);
-        updatePreview();
+        if (currentCoordsRef.current.length === 0) {
+          currentCoordsRef.current.push(lngLat);
+          setActiveCoords([...currentCoordsRef.current]);
+          updatePreview();
+        } else {
+          const start = currentCoordsRef.current[0];
+          const end = lngLat;
+          currentCoordsRef.current = [];
+          setActiveCoords([]);
+          
+          const previewSource = map.getSource('drawing-preview') as maplibregl.GeoJSONSource;
+          if (previewSource) {
+            previewSource.setData({ type: 'FeatureCollection', features: [] });
+          }
+          
+          onModeChange('none');
+
+          fetch(`http://localhost:5000/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?geometries=geojson&overview=full`)
+            .then((res) => res.json())
+            .then((data) => {
+              if (data.routes && data.routes.length > 0) {
+                const route = data.routes[0];
+                onAddFeature({
+                  id: `r_${Date.now()}`,
+                  type: 'LineString',
+                  coordinates: route.geometry.coordinates,
+                  tags: {
+                    name: `Route (${(route.distance / 1000).toFixed(2)} km, ${(route.duration / 60).toFixed(1)} mins)`,
+                    created_at: new Date().toISOString()
+                  }
+                });
+              }
+            })
+            .catch((err) => {
+              console.error("OSRM Routing Error:", err);
+            });
+        }
       } else if (mode === 'polygon') {
         currentCoordsRef.current.push(lngLat);
         setActiveCoords([...currentCoordsRef.current]);
@@ -292,14 +326,7 @@ export default function MapContainer({
       
       if (currentCoordsRef.current.length < 2) return;
 
-      if (mode === 'line') {
-        onAddFeature({
-          id: `f_${Date.now()}`,
-          type: 'LineString',
-          coordinates: [...currentCoordsRef.current],
-          tags: { name: `Custom Line Routing`, created_at: new Date().toISOString() }
-        });
-      } else if (mode === 'polygon') {
+      if (mode === 'polygon') {
         if (currentCoordsRef.current.length < 3) return;
         // Close polygon loop matching geojson format
         const finalCoords = [...currentCoordsRef.current, currentCoordsRef.current[0]];

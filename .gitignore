@@ -10,6 +10,8 @@ build/
 *.osm.pbf
 *.osc
 *.osc.gz
+*.osrm
+*.osrm.*
 
 # System generated logs
 .system_generated/
