@@ -2,12 +2,13 @@
   "name": "osm-platform-root",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Enterprise-grade OpenStreetMap GIS Platform monorepo",
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
-    "test": "npm run test -w packages/core-gis-math",
+    "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present"
   },
   "devDependencies": {

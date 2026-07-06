@@ -1,0 +1,25 @@
+{
+  "name": "@osm-platform/osm-parser",
+  "version": "1.0.0",
+  "description": "Topological parser and geometry assembler for OpenStreetMap data primitives",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@osm-platform/core-gis-math": "*",
+    "fast-xml-parser": "^4.4.0"
+  },
+  "keywords": [
+    "osm",
+    "openstreetmap",
+    "parser",
+    "multipolygon",
+    "geojson"
+  ],
+  "author": "Antigravity",
+  "license": "ISC"
+}

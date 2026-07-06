@@ -21,7 +21,7 @@
     "forceConsistentCasingInFileNames": true,
     "baseUrl": ".",
     "paths": {
-      "@osm-platform/core-gis-math": ["packages/core-gis-math/src/index.ts"]
+      "@osm-platform/core-gis-math": ["packages/core-gis-math/dist/index.d.ts"]
     }
   },
   "exclude": ["node_modules", "dist"]

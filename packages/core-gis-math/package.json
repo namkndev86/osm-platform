@@ -2,6 +2,7 @@
   "name": "@osm-platform/core-gis-math",
   "version": "1.0.0",
   "description": "Core GIS mathematical calculations, coordinate conversions, and GeoJSON validation",
+  "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
