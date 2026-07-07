@@ -35,6 +35,7 @@ interface MapContainerProps {
   corridorBuffer: number;
   showGeohashGrid: boolean;
   geohashPrecision: number;
+  isRedisProximityAlert: boolean;
 }
 
 export default function MapContainer({
@@ -51,7 +52,8 @@ export default function MapContainer({
   isCorridorSearchMode,
   corridorBuffer,
   showGeohashGrid,
-  geohashPrecision
+  geohashPrecision,
+  isRedisProximityAlert
 }: MapContainerProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -327,6 +329,44 @@ export default function MapContainer({
           .addTo(map);
       });
 
+      // 11. Redis Proximity Alert Sources & Layers
+      map.addSource('redis-proximity-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+
+      map.addLayer({
+        id: 'redis-proximity-layer',
+        type: 'circle',
+        source: 'redis-proximity-source',
+        paint: {
+          'circle-radius': 9,
+          'circle-color': '#ef4444',
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2,
+          'circle-opacity': 0.85
+        }
+      });
+
+      // Show redis proximity detail on click
+      map.on('click', 'redis-proximity-layer', (e) => {
+        if (!e.features || e.features.length === 0) return;
+        const feature = e.features[0];
+        const props = feature.properties as any;
+        const coord = (feature.geometry as any).coordinates;
+        
+        new maplibregl.Popup()
+          .setLngLat(coord)
+          .setHTML(`
+            <div style="padding: 8px 12px; font-family: sans-serif; font-size: 12px; color: #f8fafc; background: #0f172a; border-radius: 8px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+              <strong style="color: #ef4444;">🚨 Proximity Trigger (Redis)</strong><br/>
+              <span style="font-size: 11px; color: #94a3b8;">POI: <strong>${props.name}</strong></span><br/>
+              <span style="font-size: 11px; color: #ef4444;">Distance: ${props.distance}m (In-Memory Match)</span>
+            </div>
+          `)
+          .addTo(map);
+      });
+
       // 10. Geohash Density Grid Source & Layer
       map.addSource('geohash-source', {
         type: 'geojson',
@@ -507,12 +547,49 @@ export default function MapContainer({
                 features
               });
             }
+
+            // Trigger Redis Proximity Query on simulated coordinates
+            if (isRedisProximityAlert && data.length > 0) {
+              const activeVehicle = data[0];
+              fetch('/api/telemetry/proximity-redis', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  vehicle_id: activeVehicle.vehicle_id,
+                  lon: activeVehicle.snapped_lon,
+                  lat: activeVehicle.snapped_lat,
+                  radius_meters: 350
+                })
+              })
+                .then((res) => res.json())
+                .then((resData) => {
+                  const redisSource = map.getSource('redis-proximity-source') as maplibregl.GeoJSONSource;
+                  if (redisSource && resData.nearby) {
+                    const features = resData.nearby.map((poi: any) => ({
+                      type: 'Feature',
+                      geometry: {
+                        type: 'Point',
+                        coordinates: poi.coordinates
+                      },
+                      properties: {
+                        name: poi.name,
+                        distance: poi.distance
+                      }
+                    }));
+                    redisSource.setData({
+                      type: 'FeatureCollection',
+                      features
+                    });
+                  }
+                })
+                .catch((err) => console.error('Redis proximity check failed:', err));
+            }
           })
           .catch((err) => console.error('Telemetry fetch failed:', err));
       }, 2000);
 
       return () => clearInterval(intervalId);
-    }, []);
+    }, [isRedisProximityAlert]);
 
     // Update map source features whenever list changes
   useEffect(() => {
@@ -870,6 +947,19 @@ export default function MapContainer({
       })
       .catch((err) => console.error('Geohash grid query failed:', err));
   }, [showGeohashGrid, geohashPrecision]);
+
+  // Clear Redis proximity markers if disabled
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (!isRedisProximityAlert) {
+      const source = map.getSource('redis-proximity-source') as maplibregl.GeoJSONSource;
+      if (source) {
+        source.setData({ type: 'FeatureCollection', features: [] });
+      }
+    }
+  }, [isRedisProximityAlert]);
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>

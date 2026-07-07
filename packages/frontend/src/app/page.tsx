@@ -16,6 +16,7 @@ export default function Home() {
   const [corridorBuffer, setCorridorBuffer] = useState(150); // Default 150m
   const [showGeohashGrid, setShowGeohashGrid] = useState(false);
   const [geohashPrecision, setGeohashPrecision] = useState(6);
+  const [isRedisProximityAlert, setIsRedisProximityAlert] = useState(false);
 
   const handleAddFeature = (newFeature: DrawnFeature) => {
     setFeatures((prev) => [newFeature, ...prev]);
@@ -52,6 +53,7 @@ export default function Home() {
         corridorBuffer={corridorBuffer}
         showGeohashGrid={showGeohashGrid}
         geohashPrecision={geohashPrecision}
+        isRedisProximityAlert={isRedisProximityAlert}
       />
 
       {/* Foreground Floating Controls sidebar */}
@@ -106,6 +108,8 @@ export default function Home() {
           onToggleGeohashGrid={setShowGeohashGrid}
           geohashPrecision={geohashPrecision}
           onGeohashPrecisionChange={setGeohashPrecision}
+          isRedisProximityAlert={isRedisProximityAlert}
+          onToggleRedisProximityAlert={setIsRedisProximityAlert}
         />
       </div>
     </div>

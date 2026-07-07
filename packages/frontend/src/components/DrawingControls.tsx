@@ -26,6 +26,8 @@ interface DrawingControlsProps {
   onToggleGeohashGrid: (show: boolean) => void;
   geohashPrecision: number;
   onGeohashPrecisionChange: (precision: number) => void;
+  isRedisProximityAlert: boolean;
+  onToggleRedisProximityAlert: (active: boolean) => void;
 }
 
 export default function DrawingControls({
@@ -49,7 +51,9 @@ export default function DrawingControls({
   showGeohashGrid,
   onToggleGeohashGrid,
   geohashPrecision,
-  onGeohashPrecisionChange
+  onGeohashPrecisionChange,
+  isRedisProximityAlert,
+  onToggleRedisProximityAlert
 }: DrawingControlsProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -520,6 +524,38 @@ export default function DrawingControls({
               />
             </div>
           )}
+
+          {/* Redis Proximity Alert Toggle */}
+          <button
+            onClick={() => {
+              onToggleRedisProximityAlert(!isRedisProximityAlert);
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 14px',
+              background: isRedisProximityAlert ? 'rgba(239, 68, 68, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+              border: isRedisProximityAlert ? '1px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '10px',
+              color: '#f8fafc',
+              cursor: 'pointer',
+              fontSize: '12px',
+              transition: 'all 0.2s',
+              textAlign: 'left'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Layers size={16} style={{ color: '#ef4444' }} />
+              <span>Redis Proximity Alerts</span>
+            </div>
+            <div style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              background: isRedisProximityAlert ? '#ef4444' : 'rgba(255, 255, 255, 0.2)'
+            }} />
+          </button>
         </div>
       </div>
 
