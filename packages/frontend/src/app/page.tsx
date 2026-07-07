@@ -10,6 +10,8 @@ export default function Home() {
   const [selectedLocation, setSelectedLocation] = useState<SearchResult | null>(null);
   const [showClusters, setShowClusters] = useState(false);
   const [isGeofenceChecking, setIsGeofenceChecking] = useState(false);
+  const [isIsochroneMode, setIsIsochroneMode] = useState(false);
+  const [isochroneDuration, setIsochroneDuration] = useState(300); // Default 5 mins
 
   const handleAddFeature = (newFeature: DrawnFeature) => {
     setFeatures((prev) => [newFeature, ...prev]);
@@ -19,18 +21,28 @@ export default function Home() {
     setFeatures([]);
   };
 
+  const handleModeChange = (newMode: DrawingMode) => {
+    setMode(newMode);
+    if (newMode !== 'none') {
+      setIsGeofenceChecking(false);
+      setIsIsochroneMode(false);
+    }
+  };
+
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
       {/* Background WebGL Map Canvas */}
       <MapContainer
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={handleModeChange}
         drawnFeatures={features}
         onAddFeature={handleAddFeature}
         onClearFeatures={handleClearFeatures}
         selectedLocation={selectedLocation}
         showClusters={showClusters}
         isGeofenceChecking={isGeofenceChecking}
+        isIsochroneMode={isIsochroneMode}
+        isochroneDuration={isochroneDuration}
       />
 
       {/* Foreground Floating Controls sidebar */}
@@ -42,14 +54,30 @@ export default function Home() {
       }}>
         <DrawingControls
           mode={mode}
-          onModeChange={setMode}
+          onModeChange={handleModeChange}
           drawnFeatures={features}
           onClearFeatures={handleClearFeatures}
           onSelectSearchResult={setSelectedLocation}
           showClusters={showClusters}
           onToggleClusters={setShowClusters}
           isGeofenceChecking={isGeofenceChecking}
-          onToggleGeofenceChecking={setIsGeofenceChecking}
+          onToggleGeofenceChecking={(checking) => {
+            setIsGeofenceChecking(checking);
+            if (checking) {
+              setIsIsochroneMode(false);
+              setMode('none');
+            }
+          }}
+          isIsochroneMode={isIsochroneMode}
+          onToggleIsochroneMode={(active) => {
+            setIsIsochroneMode(active);
+            if (active) {
+              setIsGeofenceChecking(false);
+              setMode('none');
+            }
+          }}
+          isochroneDuration={isochroneDuration}
+          onIsochroneDurationChange={setIsochroneDuration}
         />
       </div>
     </div>

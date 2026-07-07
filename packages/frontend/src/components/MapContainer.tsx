@@ -29,6 +29,8 @@ interface MapContainerProps {
   selectedLocation?: SearchResult | null;
   showClusters: boolean;
   isGeofenceChecking: boolean;
+  isIsochroneMode: boolean;
+  isochroneDuration: number;
 }
 
 export default function MapContainer({
@@ -39,7 +41,9 @@ export default function MapContainer({
   onClearFeatures,
   selectedLocation,
   showClusters,
-  isGeofenceChecking
+  isGeofenceChecking,
+  isIsochroneMode,
+  isochroneDuration
 }: MapContainerProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -243,6 +247,23 @@ export default function MapContainer({
             </div>
           `)
           .addTo(map);
+      });
+
+      // 8. Isochrone Reachability Source & Layer
+      map.addSource('isochrone-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+
+      map.addLayer({
+        id: 'isochrone-layer',
+        type: 'fill',
+        source: 'isochrone-source',
+        paint: {
+          'fill-color': '#22c55e',
+          'fill-opacity': 0.35,
+          'fill-outline-color': '#16a34a'
+        }
       });
     });
 
@@ -629,6 +650,41 @@ export default function MapContainer({
       map.off('dblclick', handleDblClick);
     };
   }, [mode, isGeofenceChecking]);
+
+  // Handle Map clicks in Isochrone reachability mode
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (isIsochroneMode) {
+      map.getCanvas().style.cursor = 'help';
+
+      const handleIsochroneClick = (e: maplibregl.MapMouseEvent) => {
+        const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+        
+        fetch(`/api/analytics/isochrone?lon=${lngLat[0]}&lat=${lngLat[1]}&duration=${isochroneDuration}`)
+          .then((res) => res.json())
+          .then((polygonGeojson) => {
+            const source = map.getSource('isochrone-source') as maplibregl.GeoJSONSource;
+            if (source) {
+              source.setData(polygonGeojson);
+            }
+          })
+          .catch((err) => console.error('Isochrone generation error:', err));
+      };
+
+      map.on('click', handleIsochroneClick);
+
+      return () => {
+        map.off('click', handleIsochroneClick);
+      };
+    } else {
+      const source = map.getSource('isochrone-source') as maplibregl.GeoJSONSource;
+      if (source) {
+        source.setData({ type: 'FeatureCollection', features: [] });
+      }
+    }
+  }, [isIsochroneMode, isochroneDuration]);
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
