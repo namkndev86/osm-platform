@@ -675,7 +675,7 @@ export default function MapContainer({
     if (!source) return;
 
     const features = drawnFeatures.map((f) => {
-      let geomType: 'Point' | 'LineString' | 'Polygon' = f.type;
+      const geomType: 'Point' | 'LineString' | 'Polygon' = f.type;
       return {
         type: 'Feature',
         geometry: {
