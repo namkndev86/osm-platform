@@ -14,6 +14,8 @@ export default function Home() {
   const [isochroneDuration, setIsochroneDuration] = useState(300); // Default 5 mins
   const [isCorridorSearchMode, setIsCorridorSearchMode] = useState(false);
   const [corridorBuffer, setCorridorBuffer] = useState(150); // Default 150m
+  const [showGeohashGrid, setShowGeohashGrid] = useState(false);
+  const [geohashPrecision, setGeohashPrecision] = useState(6);
 
   const handleAddFeature = (newFeature: DrawnFeature) => {
     setFeatures((prev) => [newFeature, ...prev]);
@@ -48,6 +50,8 @@ export default function Home() {
         isochroneDuration={isochroneDuration}
         isCorridorSearchMode={isCorridorSearchMode}
         corridorBuffer={corridorBuffer}
+        showGeohashGrid={showGeohashGrid}
+        geohashPrecision={geohashPrecision}
       />
 
       {/* Foreground Floating Controls sidebar */}
@@ -98,6 +102,10 @@ export default function Home() {
           }}
           corridorBuffer={corridorBuffer}
           onCorridorBufferChange={setCorridorBuffer}
+          showGeohashGrid={showGeohashGrid}
+          onToggleGeohashGrid={setShowGeohashGrid}
+          geohashPrecision={geohashPrecision}
+          onGeohashPrecisionChange={setGeohashPrecision}
         />
       </div>
     </div>

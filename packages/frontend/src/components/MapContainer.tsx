@@ -33,6 +33,8 @@ interface MapContainerProps {
   isochroneDuration: number;
   isCorridorSearchMode: boolean;
   corridorBuffer: number;
+  showGeohashGrid: boolean;
+  geohashPrecision: number;
 }
 
 export default function MapContainer({
@@ -47,7 +49,9 @@ export default function MapContainer({
   isIsochroneMode,
   isochroneDuration,
   isCorridorSearchMode,
-  corridorBuffer
+  corridorBuffer,
+  showGeohashGrid,
+  geohashPrecision
 }: MapContainerProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -318,6 +322,50 @@ export default function MapContainer({
               <strong style="color: #f59e0b;">${props.name}</strong><br/>
               <span style="font-size: 11px; color: #94a3b8;">Category: ${props.category}</span><br/>
               <span style="font-size: 11px; color: #60a5fa;">Proximity: ${props.distance}m from route</span>
+            </div>
+          `)
+          .addTo(map);
+      });
+
+      // 10. Geohash Density Grid Source & Layer
+      map.addSource('geohash-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+
+      map.addLayer({
+        id: 'geohash-layer',
+        type: 'fill',
+        source: 'geohash-source',
+        paint: {
+          'fill-color': [
+            'interpolate',
+            ['linear'],
+            ['get', 'count'],
+            1, '#22c55e',   // green
+            5, '#eab308',   // yellow
+            15, '#f97316',  // orange
+            30, '#ef4444'   // red
+          ],
+          'fill-opacity': 0.4,
+          'fill-outline-color': 'rgba(255,255,255,0.2)'
+        }
+      });
+
+      // Show geohash cell detail on click
+      map.on('click', 'geohash-layer', (e) => {
+        if (!e.features || e.features.length === 0) return;
+        const feature = e.features[0];
+        const props = feature.properties as any;
+        const coord = e.lngLat;
+        
+        new maplibregl.Popup()
+          .setLngLat(coord)
+          .setHTML(`
+            <div style="padding: 8px 12px; font-family: sans-serif; font-size: 12px; color: #f8fafc; background: #0f172a; border-radius: 8px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+              <strong style="color: #eab308;">Geohash Cell</strong><br/>
+              <span style="font-size: 11px; color: #94a3b8;">Hash: <code style="color: #a78bfa;">${props.geohash}</code></span><br/>
+              <span style="font-size: 11px; color: #f59e0b;">POI Count: ${props.count} points</span>
             </div>
           `)
           .addTo(map);
@@ -798,6 +846,30 @@ export default function MapContainer({
       }
     }
   }, [isCorridorSearchMode]);
+
+  // Fetch and populate geohash density cells
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (!showGeohashGrid) {
+      const source = map.getSource('geohash-source') as maplibregl.GeoJSONSource;
+      if (source) {
+        source.setData({ type: 'FeatureCollection', features: [] });
+      }
+      return;
+    }
+
+    fetch(`/api/analytics/geohash?precision=${geohashPrecision}`)
+      .then((res) => res.json())
+      .then((geojson) => {
+        const source = map.getSource('geohash-source') as maplibregl.GeoJSONSource;
+        if (source) {
+          source.setData(geojson);
+        }
+      })
+      .catch((err) => console.error('Geohash grid query failed:', err));
+  }, [showGeohashGrid, geohashPrecision]);
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>

@@ -22,6 +22,10 @@ interface DrawingControlsProps {
   onToggleCorridorSearchMode: (active: boolean) => void;
   corridorBuffer: number;
   onCorridorBufferChange: (buffer: number) => void;
+  showGeohashGrid: boolean;
+  onToggleGeohashGrid: (show: boolean) => void;
+  geohashPrecision: number;
+  onGeohashPrecisionChange: (precision: number) => void;
 }
 
 export default function DrawingControls({
@@ -41,7 +45,11 @@ export default function DrawingControls({
   isCorridorSearchMode,
   onToggleCorridorSearchMode,
   corridorBuffer,
-  onCorridorBufferChange
+  onCorridorBufferChange,
+  showGeohashGrid,
+  onToggleGeohashGrid,
+  geohashPrecision,
+  onGeohashPrecisionChange
 }: DrawingControlsProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -445,6 +453,68 @@ export default function DrawingControls({
                 style={{
                   width: '100%',
                   accentColor: '#3b82f6',
+                  cursor: 'pointer'
+                }}
+              />
+            </div>
+          )}
+
+          {/* Geohash Density Grid Toggle */}
+          <button
+            onClick={() => {
+              onToggleGeohashGrid(!showGeohashGrid);
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 14px',
+              background: showGeohashGrid ? 'rgba(234, 179, 8, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+              border: showGeohashGrid ? '1px solid #eab308' : '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '10px',
+              color: '#f8fafc',
+              cursor: 'pointer',
+              fontSize: '12px',
+              transition: 'all 0.2s',
+              textAlign: 'left'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Layers size={16} style={{ color: '#eab308' }} />
+              <span>POI Density Grid (Geohash)</span>
+            </div>
+            <div style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              background: showGeohashGrid ? '#eab308' : 'rgba(255, 255, 255, 0.2)'
+            }} />
+          </button>
+
+          {showGeohashGrid && (
+            <div style={{
+              padding: '10px 14px',
+              background: 'rgba(255, 255, 255, 0.02)',
+              borderRadius: '10px',
+              border: '1px solid rgba(255, 255, 255, 0.04)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#94a3b8' }}>
+                <span>Grid Precision (Hash Length)</span>
+                <span style={{ color: '#eab308', fontWeight: 600 }}>Level {geohashPrecision}</span>
+              </div>
+              <input
+                type="range"
+                min="5"
+                max="7"
+                step="1"
+                value={geohashPrecision}
+                onChange={(e) => onGeohashPrecisionChange(parseInt(e.target.value))}
+                style={{
+                  width: '100%',
+                  accentColor: '#eab308',
                   cursor: 'pointer'
                 }}
               />
