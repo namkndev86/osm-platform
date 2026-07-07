@@ -12,6 +12,8 @@ export default function Home() {
   const [isGeofenceChecking, setIsGeofenceChecking] = useState(false);
   const [isIsochroneMode, setIsIsochroneMode] = useState(false);
   const [isochroneDuration, setIsochroneDuration] = useState(300); // Default 5 mins
+  const [isCorridorSearchMode, setIsCorridorSearchMode] = useState(false);
+  const [corridorBuffer, setCorridorBuffer] = useState(150); // Default 150m
 
   const handleAddFeature = (newFeature: DrawnFeature) => {
     setFeatures((prev) => [newFeature, ...prev]);
@@ -26,6 +28,7 @@ export default function Home() {
     if (newMode !== 'none') {
       setIsGeofenceChecking(false);
       setIsIsochroneMode(false);
+      setIsCorridorSearchMode(false);
     }
   };
 
@@ -43,6 +46,8 @@ export default function Home() {
         isGeofenceChecking={isGeofenceChecking}
         isIsochroneMode={isIsochroneMode}
         isochroneDuration={isochroneDuration}
+        isCorridorSearchMode={isCorridorSearchMode}
+        corridorBuffer={corridorBuffer}
       />
 
       {/* Foreground Floating Controls sidebar */}
@@ -65,6 +70,7 @@ export default function Home() {
             setIsGeofenceChecking(checking);
             if (checking) {
               setIsIsochroneMode(false);
+              setIsCorridorSearchMode(false);
               setMode('none');
             }
           }}
@@ -73,11 +79,25 @@ export default function Home() {
             setIsIsochroneMode(active);
             if (active) {
               setIsGeofenceChecking(false);
+              setIsCorridorSearchMode(false);
               setMode('none');
             }
           }}
           isochroneDuration={isochroneDuration}
           onIsochroneDurationChange={setIsochroneDuration}
+          isCorridorSearchMode={isCorridorSearchMode}
+          onToggleCorridorSearchMode={(active) => {
+            setIsCorridorSearchMode(active);
+            if (active) {
+              setIsGeofenceChecking(false);
+              setIsIsochroneMode(false);
+              setMode('line');
+            } else {
+              setMode('none');
+            }
+          }}
+          corridorBuffer={corridorBuffer}
+          onCorridorBufferChange={setCorridorBuffer}
         />
       </div>
     </div>

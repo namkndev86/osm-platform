@@ -31,6 +31,8 @@ interface MapContainerProps {
   isGeofenceChecking: boolean;
   isIsochroneMode: boolean;
   isochroneDuration: number;
+  isCorridorSearchMode: boolean;
+  corridorBuffer: number;
 }
 
 export default function MapContainer({
@@ -43,7 +45,9 @@ export default function MapContainer({
   showClusters,
   isGeofenceChecking,
   isIsochroneMode,
-  isochroneDuration
+  isochroneDuration,
+  isCorridorSearchMode,
+  corridorBuffer
 }: MapContainerProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -264,6 +268,59 @@ export default function MapContainer({
           'fill-opacity': 0.35,
           'fill-outline-color': '#16a34a'
         }
+      });
+
+      // 9. Corridor Search Sources & Layers
+      map.addSource('corridor-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+
+      map.addLayer({
+        id: 'corridor-layer',
+        type: 'fill',
+        source: 'corridor-source',
+        paint: {
+          'fill-color': '#3b82f6',
+          'fill-opacity': 0.20,
+          'fill-outline-color': '#2563eb'
+        }
+      });
+
+      map.addSource('corridor-pois-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+
+      map.addLayer({
+        id: 'corridor-pois-layer',
+        type: 'circle',
+        source: 'corridor-pois-source',
+        paint: {
+          'circle-radius': 7,
+          'circle-color': '#f59e0b',
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 1.5
+        }
+      });
+
+      // Show along-route POI detail on click
+      map.on('click', 'corridor-pois-layer', (e) => {
+        if (!e.features || e.features.length === 0) return;
+        const feature = e.features[0];
+        const props = feature.properties as any;
+        const coord = (feature.geometry as any).coordinates;
+        
+        new maplibregl.Popup()
+          .setLngLat(coord)
+          .setHTML(`
+            <div style="padding: 8px 12px; font-family: sans-serif; font-size: 12px; color: #f8fafc; background: #0f172a; border-radius: 8px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+              <strong style="color: #f59e0b;">${props.name}</strong><br/>
+              <span style="font-size: 11px; color: #94a3b8;">Category: ${props.category}</span><br/>
+              <span style="font-size: 11px; color: #60a5fa;">Proximity: ${props.distance}m from route</span>
+            </div>
+          `)
+          .addTo(map);
       });
     });
 
@@ -529,6 +586,45 @@ export default function MapContainer({
                     created_at: new Date().toISOString()
                   }
                 });
+
+                if (isCorridorSearchMode) {
+                  fetch('/api/analytics/proximity', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      coordinates: route.geometry.coordinates,
+                      buffer: corridorBuffer
+                    })
+                  })
+                    .then((res) => res.json())
+                    .then((resData) => {
+                      const source = map.getSource('corridor-source') as maplibregl.GeoJSONSource;
+                      if (source) {
+                        source.setData(resData.corridor);
+                      }
+
+                      const poisSource = map.getSource('corridor-pois-source') as maplibregl.GeoJSONSource;
+                      if (poisSource) {
+                        const features = resData.pois.map((poi: any) => ({
+                          type: 'Feature',
+                          geometry: {
+                            type: 'Point',
+                            coordinates: [poi.lon, poi.lat]
+                          },
+                          properties: {
+                            name: poi.name,
+                            category: poi.category,
+                            distance: poi.distance
+                          }
+                        }));
+                        poisSource.setData({
+                          type: 'FeatureCollection',
+                          features
+                        });
+                      }
+                    })
+                    .catch((err) => console.error('Corridor search failed:', err));
+                }
               }
             })
             .catch((err) => {
@@ -685,6 +781,23 @@ export default function MapContainer({
       }
     }
   }, [isIsochroneMode, isochroneDuration]);
+
+  // Clear route corridors if mode is disabled
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (!isCorridorSearchMode) {
+      const source = map.getSource('corridor-source') as maplibregl.GeoJSONSource;
+      if (source) {
+        source.setData({ type: 'FeatureCollection', features: [] });
+      }
+      const poisSource = map.getSource('corridor-pois-source') as maplibregl.GeoJSONSource;
+      if (poisSource) {
+        poisSource.setData({ type: 'FeatureCollection', features: [] });
+      }
+    }
+  }, [isCorridorSearchMode]);
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>

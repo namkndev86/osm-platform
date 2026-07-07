@@ -18,6 +18,10 @@ interface DrawingControlsProps {
   onToggleIsochroneMode: (active: boolean) => void;
   isochroneDuration: number;
   onIsochroneDurationChange: (duration: number) => void;
+  isCorridorSearchMode: boolean;
+  onToggleCorridorSearchMode: (active: boolean) => void;
+  corridorBuffer: number;
+  onCorridorBufferChange: (buffer: number) => void;
 }
 
 export default function DrawingControls({
@@ -33,7 +37,11 @@ export default function DrawingControls({
   isIsochroneMode,
   onToggleIsochroneMode,
   isochroneDuration,
-  onIsochroneDurationChange
+  onIsochroneDurationChange,
+  isCorridorSearchMode,
+  onToggleCorridorSearchMode,
+  corridorBuffer,
+  onCorridorBufferChange
 }: DrawingControlsProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -368,6 +376,75 @@ export default function DrawingControls({
                 style={{
                   width: '100%',
                   accentColor: '#22c55e',
+                  cursor: 'pointer'
+                }}
+              />
+            </div>
+          )}
+
+          {/* Corridor Proximity Search Toggle */}
+          <button
+            onClick={() => {
+              onToggleCorridorSearchMode(!isCorridorSearchMode);
+              if (!isCorridorSearchMode) {
+                onModeChange('line');
+                onToggleGeofenceChecking(false);
+                onToggleIsochroneMode(false);
+              } else {
+                onModeChange('none');
+              }
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 14px',
+              background: isCorridorSearchMode ? 'rgba(59, 130, 246, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+              border: isCorridorSearchMode ? '1px solid #3b82f6' : '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '10px',
+              color: '#f8fafc',
+              cursor: 'pointer',
+              fontSize: '12px',
+              transition: 'all 0.2s',
+              textAlign: 'left'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Layers size={16} style={{ color: '#3b82f6' }} />
+              <span>Along-Route Search (Corridor)</span>
+            </div>
+            <div style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              background: isCorridorSearchMode ? '#3b82f6' : 'rgba(255, 255, 255, 0.2)'
+            }} />
+          </button>
+
+          {isCorridorSearchMode && (
+            <div style={{
+              padding: '10px 14px',
+              background: 'rgba(255, 255, 255, 0.02)',
+              borderRadius: '10px',
+              border: '1px solid rgba(255, 255, 255, 0.04)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#94a3b8' }}>
+                <span>Corridor Buffer Width</span>
+                <span style={{ color: '#3b82f6', fontWeight: 600 }}>{corridorBuffer} meters</span>
+              </div>
+              <input
+                type="range"
+                min="50"
+                max="500"
+                step="50"
+                value={corridorBuffer}
+                onChange={(e) => onCorridorBufferChange(parseInt(e.target.value))}
+                style={{
+                  width: '100%',
+                  accentColor: '#3b82f6',
                   cursor: 'pointer'
                 }}
               />
