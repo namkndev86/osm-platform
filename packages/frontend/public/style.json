@@ -132,7 +132,8 @@
           8.0
         ],
         "circle-color": [
-          "coalesce",
+          "case",
+          ["has", "amenity"],
           [
             "match",
             ["get", "amenity"],
@@ -143,22 +144,24 @@
             "hospital", "#ef4444",
             "pharmacy", "#ef4444",
             "bank", "#f59e0b",
-            null
+            "#64748b"
           ],
+          ["has", "shop"],
           [
             "match",
             ["get", "shop"],
             "supermarket", "#10b981",
             "convenience", "#10b981",
             "clothes", "#ec4899",
-            null
+            "#64748b"
           ],
+          ["has", "tourism"],
           [
             "match",
             ["get", "tourism"],
             "hotel", "#a855f7",
             "museum", "#06b6d4",
-            null
+            "#64748b"
           ],
           "#64748b"
         ],
