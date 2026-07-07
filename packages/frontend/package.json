@@ -9,7 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@osm-platform/database": "*",
+    "@osm-platform/database": "workspace:*",
     "lucide-react": "^1.23.0",
     "maplibre-gl": "^5.24.0",
     "next": "16.2.10",

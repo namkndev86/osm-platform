@@ -9,16 +9,16 @@ This guide walks you through starting the OpenStreetMap GIS Platform container s
 Before starting, ensure your local development environment has:
 *   **Docker** & **Docker Compose**
 *   **Node.js** (v20+ recommended)
-*   **npm** (v10+ recommended)
+*   **pnpm** (v10+ recommended)
 
 ---
 
 ## 2. Setup Sequence
 
 ### Step 1: Install Node Dependencies
-From the repository root directory, bootstrap monorepo npm dependencies:
+From the repository root directory, bootstrap monorepo dependencies:
 ```bash
-npm install
+pnpm install
 ```
 
 ### Step 2: Spin Up GIS Docker Services
@@ -70,7 +70,7 @@ Run the Next.js frontend development server from the repository root:
 cd ../..
 
 # Launch Next.js dev server:
-npm run dev -w packages/frontend
+pnpm --filter @osm-platform/frontend dev
 ```
 Next.js will automatically fall back to **`http://localhost:3001`** since the Martin Tile Server occupies port `3000`.
 

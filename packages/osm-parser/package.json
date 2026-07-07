@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@osm-platform/core-gis-math": "*",
+    "@osm-platform/core-gis-math": "workspace:*",
     "fast-xml-parser": "^4.4.0"
   },
   "keywords": [
