@@ -127,7 +127,7 @@ export default function MapContainer({
 
     // Add custom 'martin' protocol handler for offline IndexedDB cache integration
     maplibregl.addProtocol('martin', async (params, abortController) => {
-      const cleanUrl = params.url.replace('martin://', 'http://');
+      const cleanUrl = params.url.replace('martin://', 'http://').replace('.mvt', '');
       try {
         const cached = await getCachedTile(cleanUrl);
         if (cached) {
