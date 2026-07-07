@@ -28,6 +28,10 @@ interface DrawingControlsProps {
   onGeohashPrecisionChange: (precision: number) => void;
   isRedisProximityAlert: boolean;
   onToggleRedisProximityAlert: (active: boolean) => void;
+  selectedFloor: number;
+  onSelectedFloorChange: (floor: number) => void;
+  is3dMode: boolean;
+  onToggle3dMode: (active: boolean) => void;
 }
 
 export default function DrawingControls({
@@ -53,7 +57,11 @@ export default function DrawingControls({
   geohashPrecision,
   onGeohashPrecisionChange,
   isRedisProximityAlert,
-  onToggleRedisProximityAlert
+  onToggleRedisProximityAlert,
+  selectedFloor,
+  onSelectedFloorChange,
+  is3dMode,
+  onToggle3dMode
 }: DrawingControlsProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -554,6 +562,73 @@ export default function DrawingControls({
               height: '8px',
               borderRadius: '50%',
               background: isRedisProximityAlert ? '#ef4444' : 'rgba(255, 255, 255, 0.2)'
+            }} />
+          </button>
+
+          {/* Floor Level Selector */}
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            padding: '10px 14px',
+            background: 'rgba(255, 255, 255, 0.04)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            borderRadius: '10px'
+          }}>
+            <span style={{ fontSize: '11px', color: '#94a3b8' }}>Indoor Floor Level</span>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {[0, 1, 2].map((floor) => (
+                <button
+                  key={floor}
+                  onClick={() => onSelectedFloorChange(floor)}
+                  style={{
+                    flex: 1,
+                    padding: '6px 0',
+                    background: selectedFloor === floor ? 'rgba(167, 139, 250, 0.25)' : 'rgba(255, 255, 255, 0.04)',
+                    border: selectedFloor === floor ? '1px solid #a78bfa' : '1px solid rgba(255, 255, 255, 0.08)',
+                    borderRadius: '6px',
+                    color: selectedFloor === floor ? '#a78bfa' : '#94a3b8',
+                    cursor: 'pointer',
+                    fontSize: '11px',
+                    fontWeight: selectedFloor === floor ? 600 : 400,
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  Floor {floor}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 3D Map View Toggle */}
+          <button
+            onClick={() => {
+              onToggle3dMode(!is3dMode);
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 14px',
+              background: is3dMode ? 'rgba(245, 158, 11, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+              border: is3dMode ? '1px solid #f59e0b' : '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '10px',
+              color: '#f8fafc',
+              cursor: 'pointer',
+              fontSize: '12px',
+              transition: 'all 0.2s',
+              textAlign: 'left'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Layers size={16} style={{ color: '#f59e0b' }} />
+              <span>3D Urban Footprints</span>
+            </div>
+            <div style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              background: is3dMode ? '#f59e0b' : 'rgba(255, 255, 255, 0.2)'
             }} />
           </button>
         </div>

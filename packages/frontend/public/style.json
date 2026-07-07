@@ -8,7 +8,7 @@
     "osm_buildings": {
       "type": "vector",
       "tiles": [
-        "http://localhost:3000/osm_buildings/{z}/{x}/{y}.mvt"
+        "martin://localhost:3000/osm_buildings/{z}/{x}/{y}.mvt"
       ],
       "minzoom": 0,
       "maxzoom": 20
@@ -16,7 +16,7 @@
     "osm_roads": {
       "type": "vector",
       "tiles": [
-        "http://localhost:3000/osm_roads/{z}/{x}/{y}.mvt"
+        "martin://localhost:3000/osm_roads/{z}/{x}/{y}.mvt"
       ],
       "minzoom": 0,
       "maxzoom": 20
@@ -24,7 +24,7 @@
     "osm_pois": {
       "type": "vector",
       "tiles": [
-        "http://localhost:3000/osm_pois/{z}/{x}/{y}.mvt"
+        "martin://localhost:3000/osm_pois/{z}/{x}/{y}.mvt"
       ],
       "minzoom": 0,
       "maxzoom": 20

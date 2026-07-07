@@ -17,6 +17,8 @@ export default function Home() {
   const [showGeohashGrid, setShowGeohashGrid] = useState(false);
   const [geohashPrecision, setGeohashPrecision] = useState(6);
   const [isRedisProximityAlert, setIsRedisProximityAlert] = useState(false);
+  const [selectedFloor, setSelectedFloor] = useState(0);
+  const [is3dMode, setIs3dMode] = useState(false);
 
   const handleAddFeature = (newFeature: DrawnFeature) => {
     setFeatures((prev) => [newFeature, ...prev]);
@@ -54,6 +56,8 @@ export default function Home() {
         showGeohashGrid={showGeohashGrid}
         geohashPrecision={geohashPrecision}
         isRedisProximityAlert={isRedisProximityAlert}
+        selectedFloor={selectedFloor}
+        is3dMode={is3dMode}
       />
 
       {/* Foreground Floating Controls sidebar */}
@@ -110,6 +114,10 @@ export default function Home() {
           onGeohashPrecisionChange={setGeohashPrecision}
           isRedisProximityAlert={isRedisProximityAlert}
           onToggleRedisProximityAlert={setIsRedisProximityAlert}
+          selectedFloor={selectedFloor}
+          onSelectedFloorChange={setSelectedFloor}
+          is3dMode={is3dMode}
+          onToggle3dMode={setIs3dMode}
         />
       </div>
     </div>

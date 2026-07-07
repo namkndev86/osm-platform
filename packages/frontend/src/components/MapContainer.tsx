@@ -4,6 +4,59 @@ import React, { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
+// Simple IndexedDB Tile Cache Manager for Offline Mapping
+const DB_NAME = 'tile-cache-db';
+const STORE_NAME = 'tiles';
+
+function initDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined') {
+      reject(new Error('IndexedDB is only available in browser environments'));
+      return;
+    }
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function getCachedTile(url: string): Promise<ArrayBuffer | null> {
+  try {
+    const db = await initDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, 'readonly');
+      const store = transaction.objectStore(STORE_NAME);
+      const req = store.get(url);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.error('IndexedDB get failed:', err);
+    return null;
+  }
+}
+
+async function setCachedTile(url: string, data: ArrayBuffer): Promise<void> {
+  try {
+    const db = await initDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, 'readwrite');
+      const store = transaction.objectStore(STORE_NAME);
+      store.put(data, url);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    });
+  } catch (err) {
+    console.error('IndexedDB put failed:', err);
+  }
+}
+
 // Define Drawing Modes
 export type DrawingMode = 'none' | 'point' | 'line' | 'polygon';
 
@@ -36,6 +89,8 @@ interface MapContainerProps {
   showGeohashGrid: boolean;
   geohashPrecision: number;
   isRedisProximityAlert: boolean;
+  selectedFloor: number;
+  is3dMode: boolean;
 }
 
 export default function MapContainer({
@@ -53,7 +108,9 @@ export default function MapContainer({
   corridorBuffer,
   showGeohashGrid,
   geohashPrecision,
-  isRedisProximityAlert
+  isRedisProximityAlert,
+  selectedFloor,
+  is3dMode
 }: MapContainerProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -67,6 +124,24 @@ export default function MapContainer({
 
     // Center of Liechtenstein
     const center: [number, number] = [9.52, 47.16];
+
+    // Add custom 'martin' protocol handler for offline IndexedDB cache integration
+    maplibregl.addProtocol('martin', async (params, abortController) => {
+      const cleanUrl = params.url.replace('martin://', 'http://');
+      try {
+        const cached = await getCachedTile(cleanUrl);
+        if (cached) {
+          return { data: cached };
+        }
+        const res = await fetch(cleanUrl, { signal: abortController.signal });
+        if (!res.ok) throw new Error('Fetch tile failed');
+        const buffer = await res.arrayBuffer();
+        await setCachedTile(cleanUrl, buffer);
+        return { data: buffer };
+      } catch (err: any) {
+        throw err;
+      }
+    });
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
@@ -960,6 +1035,81 @@ export default function MapContainer({
       }
     }
   }, [isRedisProximityAlert]);
+
+  // Handle 3D Extrusions and camera perspective adjustments
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (is3dMode) {
+      map.easeTo({
+        pitch: 55,
+        bearing: 25,
+        duration: 1000
+      });
+
+      if (map.getLayer('buildings-fill')) {
+        map.setPaintProperty('buildings-fill', 'fill-opacity', 0);
+      }
+
+      if (!map.getLayer('buildings-3d')) {
+        map.addLayer({
+          id: 'buildings-3d',
+          type: 'fill-extrusion',
+          source: 'osm_buildings',
+          'source-layer': 'osm_buildings',
+          paint: {
+            'fill-extrusion-color': '#1c1c24',
+            'fill-extrusion-height': [
+              'coalesce',
+              ['to-number', ['get', 'height']],
+              15
+            ],
+            'fill-extrusion-base': 0,
+            'fill-extrusion-opacity': 0.85
+          }
+        }, 'pois-circle');
+      } else {
+        map.setPaintProperty('buildings-3d', 'fill-extrusion-opacity', 0.85);
+      }
+    } else {
+      map.easeTo({
+        pitch: 0,
+        bearing: 0,
+        duration: 1000
+      });
+
+      if (map.getLayer('buildings-fill')) {
+        map.setPaintProperty('buildings-fill', 'fill-opacity', 0.85);
+      }
+
+      if (map.getLayer('buildings-3d')) {
+        map.setPaintProperty('buildings-3d', 'fill-extrusion-opacity', 0);
+      }
+    }
+  }, [is3dMode]);
+
+  // Handle Floor Level POI filtering
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (map.getLayer('pois-circle')) {
+      if (selectedFloor === 0) {
+        map.setFilter('pois-circle', [
+          'any',
+          ['!', ['has', 'floor']],
+          ['==', ['coalesce', ['to-number', ['get', 'floor']], 0], 0]
+        ]);
+      } else {
+        map.setFilter('pois-circle', [
+          '==',
+          ['coalesce', ['to-number', ['get', 'floor']], 0],
+          selectedFloor
+        ]);
+      }
+    }
+  }, [selectedFloor]);
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
