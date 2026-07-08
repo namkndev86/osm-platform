@@ -7,6 +7,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
+PBF_URL="https://download.geofabrik.de/europe/liechtenstein-latest.osm.pbf"
 PBF_FILE="$SCRIPT_DIR/liechtenstein-latest.osm.pbf"
 OSRM_IMAGE="osrm/osrm-backend:latest"
 
@@ -14,11 +15,13 @@ echo "=========================================================="
 echo " Starting OSRM Graph Preprocessor Pipeline                "
 echo "=========================================================="
 
-# 1. Verify that the OSM PBF file exists
+# 1. Download sample PBF extract from Geofabrik if not already present
 if [ ! -f "$PBF_FILE" ]; then
-    echo "[OSRM] Error: PBF file not found at $PBF_FILE"
-    echo "       Please run the OSM import script first to download it."
-    exit 1
+    echo "[OSRM] Downloading Liechtenstein OSM PBF extract from Geofabrik..."
+    curl -L -o "$PBF_FILE" "$PBF_URL"
+    echo "[OSRM] Download completed successfully."
+else
+    echo "[OSRM] Sample PBF extract already exists: $PBF_FILE"
 fi
 
 # 2. Run osrm-extract

@@ -15,10 +15,11 @@ Before starting, ensure your local development environment has:
 
 ## 2. Setup Sequence
 
-### Step 1: Install Node Dependencies
-From the repository root directory, bootstrap monorepo dependencies:
+### Step 1: Install & Build Node Dependencies
+From the repository root directory, bootstrap monorepo dependencies and build the internal TypeScript workspace packages:
 ```bash
 pnpm install
+pnpm -r build
 ```
 
 ### Step 2: Spin Up GIS Docker Services
